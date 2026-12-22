@@ -1136,14 +1136,6 @@ public final class SuperweaponService implements Listener {
             return;
         }
         String issuedPath = "superweapon.artifacts." + artifactType + ".issued";
-        if (artifactAlreadyIssued(artifactType)) {
-            if (!plugin.getConfig().getBoolean(issuedPath, false)) {
-                plugin.getConfig().set(issuedPath, true);
-                plugin.saveConfig();
-            }
-            player.sendMessage(MessageService.color("&cThis artifact has already been issued; duplicate grants are blocked."));
-            return;
-        }
         if (item == null) {
             return;
         }
@@ -1152,8 +1144,10 @@ public final class SuperweaponService implements Listener {
             messages.send(player, "sw-inventory-full");
             return;
         }
-        plugin.getConfig().set(issuedPath, true);
-        plugin.saveConfig();
+        if (!plugin.getConfig().getBoolean(issuedPath, false)) {
+            plugin.getConfig().set(issuedPath, true);
+            plugin.saveConfig();
+        }
         if (recordArtifactOwner(player, item)) {
             saveArtifactOwnerships();
         }

@@ -19,11 +19,6 @@ import com.KDI.souls.service.SoulService;
 import com.KDI.souls.service.SuperweaponService;
 import com.KDI.souls.structure.SoulStructureService;
 import com.KDI.souls.system.PluginSystemsChecker;
-import net.luckperms.api.LuckPerms;
-import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.model.group.Group;
-import net.luckperms.api.node.NodeType;
-import net.luckperms.api.node.types.PermissionNode;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -244,62 +239,13 @@ public final class SoulsPlugin extends JavaPlugin {
         if (!Bukkit.getPluginManager().isPluginEnabled("LuckPerms")) {
             return;
         }
-
-        LuckPerms luckPerms;
         try {
-            luckPerms = LuckPermsProvider.get();
-        } catch (IllegalStateException exception) {
-            getLogger().warning("LuckPerms is enabled but its API is unavailable; skipping Souls group setup.");
-            return;
+            Class<?> setupClass = Class.forName("com.KDI.souls.integration.LuckPermsPermissionSetup");
+            setupClass.getMethod("configure", SoulsPlugin.class).invoke(null, this);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            getLogger().warning("LuckPerms is enabled but its API is unavailable; skipping Souls group setup: "
+                    + exception.getMessage());
         }
-
-        List<String> playerPermissions = List.of(
-                "souls.use", "souls.pay", "souls.performance", "souls.altar", "souls.shrine");
-        List<String> staffPermissions = List.of(
-                "souls.use", "souls.pay", "souls.performance", "souls.altar", "souls.shrine", "souls.admin");
-        Map.ofEntries(
-                Map.entry("default", playerPermissions),
-                Map.entry("player", playerPermissions),
-                Map.entry("member", playerPermissions),
-                Map.entry("moderator", staffPermissions),
-                Map.entry("mod", staffPermissions),
-                Map.entry("admin", staffPermissions),
-                Map.entry("administrator", staffPermissions),
-                Map.entry("owner", staffPermissions)).forEach((groupName, permissions) ->
-                luckPerms.getGroupManager().loadGroup(groupName).thenAccept(optionalGroup -> {
-                    if (!isEnabled()) {
-                        return;
-                    }
-                    if (optionalGroup.isEmpty()) {
-                        getLogger().fine("LuckPerms group '" + groupName + "' was not found; skipping Souls permission setup.");
-                        return;
-                    }
-                    Group group = optionalGroup.get();
-                    boolean changed = false;
-                    for (String permission : permissions) {
-                        boolean explicitlyConfigured = group.getNodes(NodeType.PERMISSION).stream()
-                                .anyMatch(node -> node.getPermission().equalsIgnoreCase(permission));
-                        if (!explicitlyConfigured) {
-                            changed |= group.data().add(PermissionNode.builder(permission).build()).wasSuccessful();
-                        }
-                    }
-                    if (changed && isEnabled()) {
-                        luckPerms.getGroupManager().saveGroup(group).exceptionally(error -> {
-                            if (isEnabled()) {
-                                getLogger().warning("Could not save Souls permissions for LuckPerms group '"
-                                        + groupName + "': " + error.getMessage());
-                            }
-                            return null;
-                        });
-                    }
-                }).exceptionally(error -> {
-                    if (isEnabled()) {
-                        getLogger().warning("Could not check LuckPerms group '" + groupName
-                                + "' for Souls permissions: " + error.getMessage());
-                    }
-                    return null;
-                }));
-        getLogger().info("LuckPerms detected; checking existing default and staff groups for Souls permissions.");
     }
 
     private void sendRequiredResourcePack(Player player) {
